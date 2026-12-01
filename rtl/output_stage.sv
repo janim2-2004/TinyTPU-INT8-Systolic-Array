@@ -1,5 +1,5 @@
 // Output Stage - Add Bias, requantize, rounding, ReLU, and saturate
-// Build the argmax block spreately to avoid timing issues with the output stage
+// Build the argmax block separately to avoid timing issues with the output stage
 
 module output_stage #(
   parameter int S = 8, // Systolic array width (number of columns)
@@ -7,7 +7,8 @@ module output_stage #(
   parameter int ADDR_W = $clog2(B),
   parameter int PSUM_W = 19, // Partial sum width leaving the systolic array
   parameter int ACC_W = 32, // Accumulator width
-  parameter int OUT_W = 8 // Output width after requantization
+  parameter int OUT_W = 8, // Output width after requantization
+  parameter int SHIFT = 10 // Requantization right shift n1 (>= 1): take it from the MNIST run (golden/params.json)
 )(
   input logic clk,
   input logic rst_n,
@@ -25,10 +26,8 @@ module output_stage #(
   output logic signed [S-1:0][OUT_W-1:0] out_rd_data
 );
 
-    // outputed in columns, the entire batch of images at once
+    // Accumulators (with bias already folded in) for the whole batch, one value per column
     logic signed [S-1:0][ACC_W-1:0] psum_with_bias;
-    
-    
     logic signed [S-1:0][OUT_W-1:0] out_data;
     assign out_rd_data = out_data;
 
@@ -51,31 +50,32 @@ module output_stage #(
         .out_rd_data(psum_with_bias)
     );
 
+    // Round-to-nearest constant 2^(SHIFT-1) and the largest legal activation (127 for 8 bits)
+    localparam logic signed [ACC_W:0] ROUND_C = {{ACC_W{1'b0}}, 1'b1} << (SHIFT-1);
+    localparam int ACT_MAX = (1 << (OUT_W-1)) - 1;
+    localparam logic [OUT_W-1:0] ACT_MAX_V = ACT_MAX;
 
+    genvar j;
     generate
         for (j = 0; j < S; j = j + 1) begin : gen_out_data
+            logic signed [ACC_W-1:0] acc_j;    // signed copy of column j's accumulator
+            logic signed [ACC_W:0]   acc_ext;  // one extra bit so the rounding add cannot overflow
+            logic signed [ACC_W:0]   shifted;  // (acc + 2^(SHIFT-1)) >>> SHIFT
+            logic signed [OUT_W-1:0] y;
+
             always_comb begin
+                acc_j   = psum_with_bias[j];
+                acc_ext = acc_j;                         // signed to signed: sign-extends
+                shifted = (acc_ext + ROUND_C) >>> SHIFT; // arithmetic shift
 
-                logic signed [ACC_W-1:0] rounded;
-                rounded = psum_with_bias[j] + (1 << (ACC_W-OUT_W-1));
-
-                //relu + requantization
-                logic signed [OUT_W-1:0] requantized;
-                logic signed [OUT_W-1:0] relu;
-                requantized = rounded[ACC_W-1:ACC_W-OUT_W];
-                relu = (requantized < 0) ? 0 : requantized;
-
-                //saturate
-                if (relu > ((2 ** (OUT_W-1)) - 1)) begin
-                    out_data[j] = ((2 ** (OUT_W-1)) - 1);
-                end else if (relu < -(2 ** (OUT_W-1))) begin
-                    out_data[j] = -(2 ** (OUT_W-1));
-                end else begin
-                    out_data[j] = relu[OUT_W-1:0];
-                end
+                // ReLU, then saturate: clamp the WIDE value before narrowing to OUT_W bits
+                if (shifted < 0)            y = '0;
+                else if (shifted > ACT_MAX) y = ACT_MAX_V;
+                else                        y = shifted[OUT_W-1:0];
             end
+
+            assign out_data[j] = y;
         end
     endgenerate
-
 
 endmodule

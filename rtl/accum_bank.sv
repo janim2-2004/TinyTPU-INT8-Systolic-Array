@@ -93,3 +93,4 @@ module accum_bank #(
         end
     endgenerate
 
+endmodule

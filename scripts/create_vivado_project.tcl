@@ -8,7 +8,7 @@ set root       [file normalize [file join $script_dir ..]]
 set proj_name  tinytpu
 set proj_dir   [file join $root build vivado]
 set part       xc7a35tcpg236-1     ;# Basys 3
-set top_rtl    tinytpu_top         ;# change if your synthesis top has another name
+set top_rtl    tpu_top             ;# change if your synthesis top has another name
 set top_sim    tb_top              ;# your UVM testbench top
 set golden_dir [file join $root golden]
 
