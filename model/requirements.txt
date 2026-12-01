@@ -1,0 +1,3 @@
+numpy>=1.24
+# scikit-learn is only needed for the offline "digits" stand-in dataset used by --dataset digits
+scikit-learn>=1.0

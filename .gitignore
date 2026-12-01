@@ -1,0 +1,10 @@
+build/
+model/data/
+model/artifacts/
+golden/
+golden_random/
+__pycache__/
+*.pyc
+*.log
+checks/xsim_capability/
+
