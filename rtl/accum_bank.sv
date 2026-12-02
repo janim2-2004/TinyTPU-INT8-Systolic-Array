@@ -73,7 +73,7 @@ module accum_bank #(
             always_comb begin
                 if (first_pipe[j]) begin
                     base_val = bias_in[j];
-                end else begin
+                end else begin 
                     base_val = mem[j][addr_pipe[j]];
                 end
 
