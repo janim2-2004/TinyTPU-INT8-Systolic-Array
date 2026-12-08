@@ -23,13 +23,15 @@ module output_stage #(
 
   // Output-stage drain read interface (combinational LUTRAM read)
   input logic [ADDR_W-1:0] out_rd_addr,
-  output logic signed [S-1:0][OUT_W-1:0] out_rd_data
+  output logic signed [S-1:0][OUT_W-1:0] out_rd_data,
+  output logic signed [S-1:0][ACC_W-1:0] raw_rd_data
 );
 
     // Accumulators (with bias already folded in) for the whole batch, one value per column
     logic signed [S-1:0][ACC_W-1:0] psum_with_bias;
     logic signed [S-1:0][OUT_W-1:0] out_data;
     assign out_rd_data = out_data;
+    assign raw_rd_data = psum_with_bias;
 
     accum_bank #(
         .S(S),
